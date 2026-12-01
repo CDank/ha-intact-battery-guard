@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "intAct Battery Guard hinzufügen",
+        "description": "Gerät aus der Liste wählen oder die MAC-Adresse eintragen (Aufdruck am Gerät, Format 50:54:7B:xx:xx:xx). Die Hersteller-App darf während der Einrichtung nicht verbunden sein.",
+        "data": {
+          "address": "Bluetooth-Adresse",
+          "aes_key": "AES-Schlüssel (32 Hex-Zeichen)",
+          "battery_type": "Batterietyp",
+          "name": "Name (optional)"
+        }
+      },
+      "confirm": {
+        "title": "intAct Battery Guard einrichten",
+        "description": "Gerät {address} gefunden. Die Hersteller-App darf nicht verbunden sein.",
+        "data": {
+          "aes_key": "AES-Schlüssel (32 Hex-Zeichen)",
+          "battery_type": "Batterietyp",
+          "name": "Name (optional)"
+        }
+      },
+      "reconfigure": {
+        "title": "Gerät neu konfigurieren",
+        "description": "Schlüssel oder Batterietyp für {address} ändern. Danach wird die Integration neu geladen.",
+        "data": {
+          "aes_key": "AES-Schlüssel (32 Hex-Zeichen)",
+          "battery_type": "Batterietyp"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Ungültige MAC-Adresse.",
+      "invalid_key": "Der Schlüssel muss aus genau 32 Hex-Zeichen (16 Byte) bestehen."
+    },
+    "abort": {
+      "already_configured": "Dieses Gerät ist bereits eingerichtet.",
+      "reconfigure_successful": "Die Konfiguration wurde aktualisiert."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Abfrageintervall",
+        "description": "Pro Abfrage wird kurz verbunden (ca. 8 s) und danach wieder getrennt. Dazwischen ist das Gerät für die Hersteller-App frei.",
+        "data": {
+          "scan_interval": "Intervall (Sekunden)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_rises": {
+        "name": "Spannungsanstiege"
+      },
+      "voltage_drops": {
+        "name": "Spannungseinbrüche"
+      }
+    }
+  },
+  "selector": {
+    "battery_type": {
+      "options": {
+        "1": "Blei-Säure",
+        "2": "AGM",
+        "5": "Lithium"
+      }
+    }
+  }
+}

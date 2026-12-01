@@ -1,0 +1,72 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add intAct Battery Guard",
+        "description": "Pick the device from the list or enter its MAC address (printed on the device, format 50:54:7B:xx:xx:xx). The vendor app must not be connected during setup.",
+        "data": {
+          "address": "Bluetooth address",
+          "aes_key": "AES key (32 hex characters)",
+          "battery_type": "Battery type",
+          "name": "Name (optional)"
+        }
+      },
+      "confirm": {
+        "title": "Set up intAct Battery Guard",
+        "description": "Found device {address}. The vendor app must not be connected.",
+        "data": {
+          "aes_key": "AES key (32 hex characters)",
+          "battery_type": "Battery type",
+          "name": "Name (optional)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure device",
+        "description": "Change the key or battery type for {address}. The integration reloads afterwards.",
+        "data": {
+          "aes_key": "AES key (32 hex characters)",
+          "battery_type": "Battery type"
+        }
+      }
+    },
+    "error": {
+      "invalid_address": "Invalid MAC address.",
+      "invalid_key": "The key must be exactly 32 hex characters (16 bytes)."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "reconfigure_successful": "The configuration was updated."
+    },
+    "flow_title": "{name}"
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling interval",
+        "description": "Each poll connects briefly (about 8 s) and disconnects again. In between the device is free for the vendor app.",
+        "data": {
+          "scan_interval": "Interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "voltage_rises": {
+        "name": "Voltage rises"
+      },
+      "voltage_drops": {
+        "name": "Voltage drops"
+      }
+    }
+  },
+  "selector": {
+    "battery_type": {
+      "options": {
+        "1": "Lead acid",
+        "2": "AGM",
+        "5": "Lithium"
+      }
+    }
+  }
+}
