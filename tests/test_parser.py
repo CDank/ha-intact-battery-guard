@@ -77,3 +77,35 @@ def test_parse_key():
         parser.parse_key("abcd")
     with pytest.raises(ValueError):
         parser.parse_key("zz" * 16)
+
+
+# Real frames captured from a device (plaintext, see debug log)
+REAL_MEASUREMENT = bytes.fromhex("d1 55 07 00 19 01 00 04 aa 00 00 00 00 02 00 00")
+REAL_ACKS = [
+    "d1 55 01 01 08 00 01 00 00 00 00 00 00 00 00 00",  # answer to write #1
+    "d1 55 08 00 00 00 00 00 00 00 00 00 00 00 00 00",  # answer to write #2
+    "d1 55 05 00 1e 00 00 00 00 00 00 00 00 00 00 00",  # answer to write #3
+    "d1 55 03 ff 00 00 00 00 00 00 00 00 00 00 00 00",  # answer to write #5
+    "d1 55 07 ff 00 00 00 00 00 00 00 00 00 00 00 00",  # answer to write #6
+    "ff fe fe 00 00 81 00 00 00 00 00 00 00 00 00 00",  # unknown, no protocol header
+]
+
+
+def test_real_measurement_frame():
+    data = parser.parse_measurement(REAL_MEASUREMENT)
+    assert data.voltage == 11.94
+    assert data.temperature == 25
+    assert data.status == 1
+    assert data.soc == 0
+
+
+@pytest.mark.parametrize("hexstr", REAL_ACKS)
+def test_acks_are_not_measurements(hexstr):
+    frame = bytes.fromhex(hexstr)
+    assert len(frame) == 16
+    assert parser.parse_measurement(frame) is None
+
+
+def test_ack_encrypted_roundtrip_is_ignored():
+    ack = parser.encrypt_block(KEY, bytes.fromhex("d15503ff000000000000000000000000"))
+    assert parser.parse_notification(KEY, ack) is None

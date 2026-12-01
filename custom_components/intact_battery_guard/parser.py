@@ -17,9 +17,13 @@ NOTIFY_UUID = "0000fff4-0000-1000-8000-00805f9b34fb"
 _IV = bytes(16)
 _HEADER = b"\xd1\x55"
 
-# According to the reference firmware, the first notifications after the
-# handshake carry invalid values (e.g. 61 °C) and are discarded.
-SKIP_NOTIFICATIONS = 5
+# The device answers every handshake write with an acknowledgement frame
+# (header d1 55, other command byte) that arrives interleaved with, and
+# sometimes before, the first measurement frames. Only frames with command
+# byte 0x07 and a sign byte of 0/1 are measurements. The reference firmware
+# also drops the first notifications because of implausible values (61 °C).
+CMD_MEASUREMENT = 0x07
+SKIP_MEASUREMENTS = 1
 
 # Battery types for which the reference firmware sends the 6-write handshake.
 BATTERY_TYPES: dict[int, str] = {
@@ -102,16 +106,17 @@ def build_handshake(key: bytes, battery_type: int) -> list[bytes]:
     return [encrypt_block(key, cmd) for cmd in handshake_plaintext(battery_type)]
 
 
-def parse_notification(key: bytes, data: bytes) -> BatteryGuardData | None:
-    """Decrypt and decode a notification (0xFFF4).
+def has_valid_header(plain: bytes) -> bool:
+    """True if the decrypted frame starts with the protocol header."""
+    return plain[0:2] == _HEADER
 
-    Returns None for a wrong length or an invalid header (typical for a wrong key).
-    """
-    if len(data) != 16:
+
+def parse_measurement(plain: bytes) -> BatteryGuardData | None:
+    """Decode a decrypted frame; None unless it is a measurement frame."""
+    if len(plain) != 16 or not has_valid_header(plain):
         return None
-    plain = decrypt_block(key, bytes(data))
-    if plain[0:2] != _HEADER:
-        return None
+    if plain[2] != CMD_MEASUREMENT or plain[3] not in (0, 1):
+        return None  # acknowledgement of a handshake write, not a measurement
 
     temperature = -plain[4] if plain[3] == 1 else plain[4]
     return BatteryGuardData(
@@ -122,3 +127,10 @@ def parse_notification(key: bytes, data: bytes) -> BatteryGuardData | None:
         voltage_rises=int.from_bytes(plain[9:11], "big"),
         voltage_drops=int.from_bytes(plain[11:13], "big"),
     )
+
+
+def parse_notification(key: bytes, data: bytes) -> BatteryGuardData | None:
+    """Decrypt a notification (0xFFF4); None unless it is a measurement frame."""
+    if len(data) != 16:
+        return None
+    return parse_measurement(decrypt_block(key, bytes(data)))

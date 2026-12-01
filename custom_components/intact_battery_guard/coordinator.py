@@ -37,14 +37,15 @@ from .const import (
 )
 from .parser import (
     NOTIFY_UUID,
-    SKIP_NOTIFICATIONS,
+    SKIP_MEASUREMENTS,
     WRITE_UUID,
     BatteryGuardData,
     build_handshake,
     decrypt_block,
     handshake_plaintext,
+    has_valid_header,
     parse_key,
-    parse_notification,
+    parse_measurement,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -106,27 +107,33 @@ class BatteryGuardCoordinator(DataUpdateCoordinator[BatteryGuardData]):
             asyncio.get_running_loop().create_future()
         )
         seen = 0
+        header_ok = 0
+        measurements = 0
 
         def _on_notify(_char, data: bytearray) -> None:
-            nonlocal seen
+            nonlocal seen, header_ok, measurements
             seen += 1
-            if _LOGGER.isEnabledFor(logging.DEBUG) and len(data) == 16:
-                _LOGGER.debug(
-                    "%s notification #%d plain=%s%s",
-                    self.address,
-                    seen,
-                    decrypt_block(self._key, bytes(data)).hex(" "),
-                    " (skipped)" if seen <= SKIP_NOTIFICATIONS else "",
-                )
-            if seen <= SKIP_NOTIFICATIONS or result.done():
+            if result.done() or len(data) != 16:
                 return
-            parsed = parse_notification(self._key, bytes(data))
-            if parsed is None:
-                result.set_exception(
-                    UpdateFailed("Invalid header - wrong AES key?")
-                )
-                return
-            result.set_result(parsed)
+            plain = decrypt_block(self._key, bytes(data))
+            parsed = parse_measurement(plain)
+            if has_valid_header(plain):
+                header_ok += 1
+            if parsed is not None:
+                measurements += 1
+            _LOGGER.debug(
+                "%s notification #%d plain=%s (%s)",
+                self.address,
+                seen,
+                plain.hex(" "),
+                "measurement"
+                if parsed is not None
+                else "ack/other"
+                if has_valid_header(plain)
+                else "invalid header",
+            )
+            if parsed is not None and measurements > SKIP_MEASUREMENTS:
+                result.set_result(parsed)
 
         try:
             await client.start_notify(NOTIFY_UUID, _on_notify)
@@ -144,8 +151,17 @@ class BatteryGuardCoordinator(DataUpdateCoordinator[BatteryGuardData]):
                 _LOGGER.debug("%s handshake write #%d plain=%s", self.address, index, plain[index - 1].hex(" "))
                 await client.write_gatt_char(WRITE_UUID, command, response=False)
                 await asyncio.sleep(0.05)
-            async with asyncio.timeout(NOTIFY_TIMEOUT):
-                return await result
+            try:
+                async with asyncio.timeout(NOTIFY_TIMEOUT):
+                    return await result
+            except TimeoutError as err:
+                if header_ok == 0:
+                    raise UpdateFailed(
+                        "No frame with a valid header - wrong AES key?"
+                    ) from err
+                raise UpdateFailed(
+                    f"No measurement frame received ({seen} notifications)"
+                ) from err
         finally:
             await self._close(client)
 
