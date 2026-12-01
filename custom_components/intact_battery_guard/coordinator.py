@@ -41,6 +41,8 @@ from .parser import (
     WRITE_UUID,
     BatteryGuardData,
     build_handshake,
+    decrypt_block,
+    handshake_plaintext,
     parse_key,
     parse_notification,
 )
@@ -108,6 +110,14 @@ class BatteryGuardCoordinator(DataUpdateCoordinator[BatteryGuardData]):
         def _on_notify(_char, data: bytearray) -> None:
             nonlocal seen
             seen += 1
+            if _LOGGER.isEnabledFor(logging.DEBUG) and len(data) == 16:
+                _LOGGER.debug(
+                    "%s notification #%d plain=%s%s",
+                    self.address,
+                    seen,
+                    decrypt_block(self._key, bytes(data)).hex(" "),
+                    " (skipped)" if seen <= SKIP_NOTIFICATIONS else "",
+                )
             if seen <= SKIP_NOTIFICATIONS or result.done():
                 return
             parsed = parse_notification(self._key, bytes(data))
@@ -120,7 +130,18 @@ class BatteryGuardCoordinator(DataUpdateCoordinator[BatteryGuardData]):
 
         try:
             await client.start_notify(NOTIFY_UUID, _on_notify)
-            for command in build_handshake(self._key, self._battery_type):
+            if _LOGGER.isEnabledFor(logging.DEBUG):
+                char = client.services.get_characteristic(WRITE_UUID)
+                _LOGGER.debug(
+                    "%s write characteristic properties=%s, battery type=0x%02X",
+                    self.address,
+                    char.properties if char else "not found",
+                    self._battery_type,
+                )
+            await asyncio.sleep(0.1)  # the reference firmware also pauses here
+            plain = handshake_plaintext(self._battery_type)
+            for index, command in enumerate(build_handshake(self._key, self._battery_type), 1):
+                _LOGGER.debug("%s handshake write #%d plain=%s", self.address, index, plain[index - 1].hex(" "))
                 await client.write_gatt_char(WRITE_UUID, command, response=False)
                 await asyncio.sleep(0.05)
             async with asyncio.timeout(NOTIFY_TIMEOUT):
