@@ -1,0 +1,3 @@
+Protocol knowledge (BLE service/characteristics, handshake, packet format) is derived
+from Waldmensch1/BatteryGuard (MIT License, https://github.com/Waldmensch1/BatteryGuard)
+and from https://www.tarball.ca/posts/reverse-engineering-the-bm6-ble-battery-monitor/.
